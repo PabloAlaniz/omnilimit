@@ -2,7 +2,16 @@
 // inputs it draws and shrinks. The vectors pin exact results; these pin the invariants.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { applyHit, applyPeek, applyRefund, parsePolicy, resolvePolicy, viewOf, type MeterState, type ResolvedPolicy } from '../../src/core/gcra.js';
+import {
+  applyHit,
+  applyPeek,
+  applyRefund,
+  type MeterState,
+  parsePolicy,
+  type ResolvedPolicy,
+  resolvePolicy,
+  viewOf,
+} from '../../src/core/gcra.js';
 import { canonicalIp, maskIp } from '../../src/ip/index.js';
 
 const policyArb: fc.Arbitrary<ResolvedPolicy> = fc
@@ -14,10 +23,13 @@ const policyArb: fc.Arbitrary<ResolvedPolicy> = fc
   .map(({ burst, ...policy }) => resolvePolicy(burst === undefined ? policy : { ...policy, burst }));
 
 /** Gaps between calls, in milliseconds: often zero, sometimes long. */
-const gapsArb = fc.array(fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 5000 }), fc.integer({ min: 0, max: 200_000_000 })), {
-  minLength: 1,
-  maxLength: 200,
-});
+const gapsArb = fc.array(
+  fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 5000 }), fc.integer({ min: 0, max: 200_000_000 })),
+  {
+    minLength: 1,
+    maxLength: 200,
+  },
+);
 
 describe('GCRA properties', () => {
   it('allows exactly the burst at one instant, from an empty meter', () => {

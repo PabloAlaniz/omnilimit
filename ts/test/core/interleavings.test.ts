@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { createLimiter } from '../../src/core/limiter.js';
 import { checkAll, createLockout, peekAll, reserveAll, SettledError } from '../../src/core/recipes.js';
-import { memoryStore } from '../../src/stores/memory.js';
 import type { HitParams, Limiter, Store } from '../../src/core/types.js';
+import { memoryStore } from '../../src/stores/memory.js';
 
 type Op = 'hit' | 'peek' | 'reset' | 'refund';
 

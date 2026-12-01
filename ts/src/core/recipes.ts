@@ -74,7 +74,9 @@ function validate(recipe: string, entries: readonly LimitEntry[], mode: 'peek' |
   if (entries.length === 0) throw new RangeError(`omnilimit: ${recipe} needs at least one limit`);
   for (const { limiter, cost } of entries) {
     if (limiter.tier === 'approximate') {
-      throw new TypeError(`omnilimit: ${recipe} ${mode === 'peek' ? 'peeks' : 'refunds'}, and a store of tier approximate cannot`);
+      throw new TypeError(
+        `omnilimit: ${recipe} ${mode === 'peek' ? 'peeks' : 'refunds'}, and a store of tier approximate cannot`,
+      );
     }
     if (mode === 'reserve') assertLimiterRefund(limiter);
     assertLimiterCost(limiter, cost);
@@ -173,7 +175,11 @@ async function reserveEach(recipe: string, entries: readonly LimitEntry[]): Prom
       return { own: { allowed: false, decision, decisions }, refunded, held: decisions.map(() => null) };
     }
   }
-  return { own: { allowed: true, decision: fewestLeft(decisions), decisions }, refunded: decisions.map(() => null), held };
+  return {
+    own: { allowed: true, decision: fewestLeft(decisions), decisions },
+    refunded: decisions.map(() => null),
+    held,
+  };
 }
 
 function pending(mode: Pending['mode'], entries: readonly LimitEntry[], { own, refunded, held }: Opened): Pending {
@@ -188,7 +194,8 @@ function pending(mode: Pending['mode'], entries: readonly LimitEntry[], { own, r
       return once.settled;
     },
     commit: () => once.settle('commit', async () => (mode === 'peek' && own.allowed ? countAll(entries) : own)),
-    cancel: () => once.settle('cancel', async () => ({ refunded: own.allowed ? await refundEach(entries, held) : [...refunded] })),
+    cancel: () =>
+      once.settle('cancel', async () => ({ refunded: own.allowed ? await refundEach(entries, held) : [...refunded] })),
   };
 }
 
@@ -339,13 +346,16 @@ function gate(mode: LockoutGate['mode'], entries: LimitEntry[], resetting: boole
     if (own.allowed) {
       for (const [index, { limiter, id }] of entries.entries()) {
         if (resetting[index]) resets[index] = await limiter.reset(id);
-        else if (mode === 'reserve') given[index] = held[index] === null ? null : await limiter.refund(held[index] as Reservation);
+        else if (mode === 'reserve')
+          given[index] = held[index] === null ? null : await limiter.refund(held[index] as Reservation);
       }
     }
     return { ...own, resets, refunded: given };
   };
   // Nothing is counted for an attempt that could not tell: in reserve mode, give it all back.
-  const cancel = async (): Promise<Cancelled> => ({ refunded: own.allowed ? await refundEach(entries, held) : [...refunded] });
+  const cancel = async (): Promise<Cancelled> => ({
+    refunded: own.allowed ? await refundEach(entries, held) : [...refunded],
+  });
   return {
     mode,
     allowed: own.allowed,
@@ -377,13 +387,15 @@ export function createLockout<S = string>(options: LockoutOptions | MultiLockout
     : [{ limiter: options.limiter, resetOnSuccess: options.resetOnSuccess } as LockoutLimit<S>];
   const mode = multi ? (options.mode ?? 'advisory') : 'advisory';
   if (limits.length === 0) throw new RangeError('omnilimit: a lockout needs at least one limit');
-  if (mode !== 'advisory' && mode !== 'reserve') throw new TypeError("omnilimit: a lockout's mode is 'advisory' or 'reserve'");
+  if (mode !== 'advisory' && mode !== 'reserve')
+    throw new TypeError("omnilimit: a lockout's mode is 'advisory' or 'reserve'");
   const resetting = limits.map((limit) => limit.resetOnSuccess ?? true);
 
   const begin = async (subject: S): Promise<LockoutGate> => {
     const entries = limits.map(({ limiter, idOf }) => {
       if (idOf) return { limiter, id: idOf(subject) };
-      if (typeof subject !== 'string') throw new TypeError('omnilimit: a lockout limit needs idOf when the subject is not a string');
+      if (typeof subject !== 'string')
+        throw new TypeError('omnilimit: a lockout limit needs idOf when the subject is not a string');
       return { limiter, id: subject };
     });
     const opened = mode === 'reserve' ? await reserveEach('a lockout', entries) : await peekEach('a lockout', entries);
@@ -394,7 +406,8 @@ export function createLockout<S = string>(options: LockoutOptions | MultiLockout
     begin,
     async attempt(subject, verify) {
       const opened = await begin(subject);
-      if (!opened.allowed) return { allowed: false, verified: null, decision: opened.decision, decisions: opened.decisions };
+      if (!opened.allowed)
+        return { allowed: false, verified: null, decision: opened.decision, decisions: opened.decisions };
       let verified: boolean;
       try {
         verified = await verify();

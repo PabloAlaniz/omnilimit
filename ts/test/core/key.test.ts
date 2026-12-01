@@ -30,7 +30,20 @@ describe('key hashes', () => {
   });
 
   it('derives the same key on both paths, whatever the salt and the id', async () => {
-    const texts = ['', 'a', '203.0.113.7', 'ñandú', '😀', 'a\0b', '\0', '\ud800', '\udc00', 'x\ud83d', '\ude00y', 'k'.repeat(300)];
+    const texts = [
+      '',
+      'a',
+      '203.0.113.7',
+      'ñandú',
+      '😀',
+      'a\0b',
+      '\0',
+      '\ud800',
+      '\udc00',
+      'x\ud83d',
+      '\ude00y',
+      'k'.repeat(300),
+    ];
     for (const salt of texts) {
       for (const id of texts) {
         const fast = deriveKey('t', policy, salt, id, native!);
@@ -46,13 +59,17 @@ describe('key hashes', () => {
     const missing = undefined as unknown as string;
     expect(deriveKey('t', policy, 'salt', missing, native!)).toBe(deriveKey('t', policy, 'salt', '', native!));
     expect(await deriveKey('t', policy, 'salt', missing, webHash)).toBe(deriveKey('t', policy, 'salt', '', native!));
-    expect(deriveKey('t', policy, 'salt', 7 as unknown as string, native!)).toBe(await deriveKey('t', policy, 'salt', '7', webHash));
+    expect(deriveKey('t', policy, 'salt', 7 as unknown as string, native!)).toBe(
+      await deriveKey('t', policy, 'salt', '7', webHash),
+    );
   });
 
   it('uses createHash where node:crypto has no one-shot hash', async () => {
     const older = nodeHash(runtimeWith({ createHash }));
     expect(older).not.toBeNull();
-    expect(deriveKey('t', policy, 'salt', 'ñ\ud800', older!)).toBe(await deriveKey('t', policy, 'salt', 'ñ\ud800', webHash));
+    expect(deriveKey('t', policy, 'salt', 'ñ\ud800', older!)).toBe(
+      await deriveKey('t', policy, 'salt', 'ñ\ud800', webHash),
+    );
   });
 
   it('falls back to WebCrypto where the runtime has no node:crypto, or one that hashes differently', () => {
@@ -60,21 +77,40 @@ describe('key hashes', () => {
     expect(nodeHash({ process: {} })).toBeNull();
     expect(nodeHash(runtimeWith(undefined))).toBeNull();
     expect(nodeHash(runtimeWith({}))).toBeNull();
-    expect(nodeHash({ process: { getBuiltinModule: () => { throw new Error('not here'); } } })).toBeNull();
+    expect(
+      nodeHash({
+        process: {
+          getBuiltinModule: () => {
+            throw new Error('not here');
+          },
+        },
+      }),
+    ).toBeNull();
     // Hashes UTF-16 code units, or drops what it cannot encode: not the bytes the spec names.
-    expect(nodeHash(runtimeWith({ hash: (_a: string, data: string) => sha256(data.replace(/[\ud800-\udfff]/g, '')) }))).toBeNull();
+    expect(
+      nodeHash(runtimeWith({ hash: (_a: string, data: string) => sha256(data.replace(/[\ud800-\udfff]/g, '')) })),
+    ).toBeNull();
     expect(nodeHash(runtimeWith({ hash: (_a: string, data: string) => sha256(data) }))).not.toBeNull();
   });
 
   it('counts on the same buckets from a runtime that has only WebCrypto', async () => {
     const real = process.getBuiltinModule.bind(process);
-    const hidden = vi.spyOn(process, 'getBuiltinModule').mockImplementation(((id: string) => (id === 'node:crypto' ? undefined : real(id))) as never);
+    const hidden = vi
+      .spyOn(process, 'getBuiltinModule')
+      .mockImplementation(((id: string) => (id === 'node:crypto' ? undefined : real(id))) as never);
     vi.resetModules();
     try {
       // A fresh copy of the package, which looks for its hash again and finds none.
       const web = await import('../../src/index.js');
       const store = memoryStore();
-      const options = { store, scope: 't', limit: 3, windowMs: 60_000, salt: 'pepper', onStoreError: 'closed' } as const;
+      const options = {
+        store,
+        scope: 't',
+        limit: 3,
+        windowMs: 60_000,
+        salt: 'pepper',
+        onStoreError: 'closed',
+      } as const;
       const [here, there] = [createLimiter(options), web.createLimiter(options)];
       expect((await there.check('ñ')).remaining).toBe(2);
       expect((await here.check('ñ')).remaining).toBe(1);

@@ -23,6 +23,20 @@
           "jsonpath": "$.package[?(@.name.value=='omnilimit')].version"
         }
       ]
+    },
+    "rust/kernel": {
+      "release-type": "rust",
+      "component": "rust",
+      "package-name": "omnilimit-kernel",
+      "changelog-path": "CHANGELOG.md",
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "/rust/Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value=='omnilimit-kernel')].version"
+        }
+      ]
     }
   }
 }

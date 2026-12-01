@@ -5,6 +5,7 @@
   "scripts": {
     "build": "pnpm --filter omnilimit build",
     "typecheck": "pnpm --filter omnilimit typecheck",
+    "lint": "pnpm --filter omnilimit lint",
     "test": "pnpm --filter omnilimit test",
     "test:stores": "pnpm --filter omnilimit test:stores",
     "test:workerd": "pnpm --filter omnilimit test:workerd",

@@ -90,7 +90,11 @@ function toOutcome(decision: Decision): Outcome {
 /** The media type of a problem details body. */
 export const PROBLEM_JSON = 'application/problem+json';
 
-const PROBLEM_TITLES: Record<number, string> = { 400: 'Bad Request', 429: 'Too Many Requests', 503: 'Service Unavailable' };
+const PROBLEM_TITLES: Record<number, string> = {
+  400: 'Bad Request',
+  429: 'Too Many Requests',
+  503: 'Service Unavailable',
+};
 const PROBLEM_DETAILS: Record<Denial['error'], string> = {
   rate_limited: 'Rate limit exceeded.',
   rate_limiter_unavailable: 'The rate limiter is unavailable.',

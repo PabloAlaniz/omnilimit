@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ipKey } from '../../src/adapters/shared.js';
 import {
   checkAll,
   createLimiter,
@@ -10,9 +11,8 @@ import {
   SPEC_VERSION,
   type Store,
 } from '../../src/index.js';
-import { cloudflareBindingStore } from '../../src/stores/cloudflare.js';
-import { ipKey } from '../../src/adapters/shared.js';
 import { clientKey, maskIp, resolveClientIp } from '../../src/ip/index.js';
+import { cloudflareBindingStore } from '../../src/stores/cloudflare.js';
 
 const base = { limit: 1, windowMs: 1000, scope: 't', onStoreError: 'closed' } as const;
 
@@ -43,7 +43,10 @@ describe('createLimiter', () => {
     const limiter = createLimiter({ ...base, store: memoryStore(), onEvent });
     expect((await limiter.check('a')).allowed).toBe(true);
     expect((await limiter.check('a')).allowed).toBe(false);
-    expect(onEvent.mock.calls.map((call) => (call as unknown as [{ type: string }])[0].type)).toEqual(['allowed', 'limited']);
+    expect(onEvent.mock.calls.map((call) => (call as unknown as [{ type: string }])[0].type)).toEqual([
+      'allowed',
+      'limited',
+    ]);
   });
 
   it('reports store errors with the cause', async () => {
@@ -249,7 +252,12 @@ describe('reserve and refund', () => {
       refund: (...args) => (fail ? new Promise(() => {}) : memory.refund!(...args)),
     };
     const events: Array<[string, string]> = [];
-    const limiter = createLimiter({ ...policy, store, storeTimeoutMs: 10, onEvent: (e) => events.push([e.type, e.op]) });
+    const limiter = createLimiter({
+      ...policy,
+      store,
+      storeTimeoutMs: 10,
+      onEvent: (e) => events.push([e.type, e.op]),
+    });
     const lost = await limiter.reserve('a');
     expect(await limiter.refund(lost.reservation)).toBe(false);
     fail = false;
@@ -350,8 +358,17 @@ describe('shadow mode', () => {
     const store: Store = { tier: 'exact', hit: () => Promise.reject(error) };
     const events: unknown[] = [];
     const closed = await createLimiter({ ...shadow, store, onEvent: (e) => events.push(e) }).check('a');
-    expect(closed).toMatchObject({ allowed: true, reason: 'store_error', status: null, retryAfterMs: 1000, shadowed: true, headers: {} });
-    const open = await createLimiter({ ...shadow, onStoreError: 'open', store, onEvent: (e) => events.push(e) }).check('a');
+    expect(closed).toMatchObject({
+      allowed: true,
+      reason: 'store_error',
+      status: null,
+      retryAfterMs: 1000,
+      shadowed: true,
+      headers: {},
+    });
+    const open = await createLimiter({ ...shadow, onStoreError: 'open', store, onEvent: (e) => events.push(e) }).check(
+      'a',
+    );
     expect(open).toMatchObject({ allowed: true, reason: 'store_error', shadowed: false });
     expect(events).toEqual([
       { type: 'store_error', op: 'check', scope: 't', tier: 'exact', error, shadowed: true },
@@ -494,7 +511,13 @@ describe('memoryStore', () => {
     const mapWork = (run: () => void): number => {
       const iterator = Object.getPrototypeOf(new Map()[Symbol.iterator]()) as { next: () => unknown };
       const proto = Map.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
-      const originals = { get: proto.get!, set: proto.set!, delete: proto.delete!, has: proto.has!, next: iterator.next };
+      const originals = {
+        get: proto.get!,
+        set: proto.set!,
+        delete: proto.delete!,
+        has: proto.has!,
+        next: iterator.next,
+      };
       let calls = 0;
       const counting = (original: (...args: unknown[]) => unknown) =>
         function (this: unknown, ...args: unknown[]) {
@@ -516,7 +539,10 @@ describe('memoryStore', () => {
       const store = memoryStore({ maxKeys });
       for (let i = 0; i < maxKeys; i++) await store.hit(`k${i}`, params, 5000);
       // The store does all its work before its promise is returned.
-      const works = [mapWork(() => void store.hit('new-1', params, 5001)), mapWork(() => void store.hit('new-2', params, 5001))];
+      const works = [
+        mapWork(() => void store.hit('new-1', params, 5001)),
+        mapWork(() => void store.hit('new-2', params, 5001)),
+      ];
       // A bucket that is gone reports the time of the peek, one that is held the time of its write.
       expect((await store.peek!('k0', params, 5001)).ts).toBe(5001);
       expect((await store.peek!('k1', params, 5001)).ts).toBe(5001);
@@ -529,7 +555,13 @@ describe('memoryStore', () => {
   });
 
   it('follows fake timers installed after the store was created', async () => {
-    const limiter = createLimiter({ store: memoryStore(), scope: 'fake', limit: 1, windowMs: 60_000, onStoreError: 'closed' });
+    const limiter = createLimiter({
+      store: memoryStore(),
+      scope: 'fake',
+      limit: 1,
+      windowMs: 60_000,
+      onStoreError: 'closed',
+    });
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       await limiter.check('k');
@@ -575,7 +607,9 @@ describe('ip helpers', () => {
     expect(clientKey(v6, { preset: 'cloudflare' })).toBe('2001:db8:1:2::');
     expect(clientKey(v6, { preset: 'cloudflare', ipv6Prefix: 48 })).toBe('2001:db8:1::');
     expect(clientKey({ headers: { 'cf-connecting-ip': '203.0.113.7' } }, { preset: 'cloudflare' })).toBe('203.0.113.7');
-    expect(clientKey({ headers: { 'x-forwarded-for': '6.6.6.6, 203.0.113.9' } }, { xff: { hops: 0 } })).toBe('203.0.113.9');
+    expect(clientKey({ headers: { 'x-forwarded-for': '6.6.6.6, 203.0.113.9' } }, { xff: { hops: 0 } })).toBe(
+      '203.0.113.9',
+    );
     expect(clientKey({ headers: {} }, { preset: 'cloudflare' })).toBeNull();
     expect(clientKey({ headers: { 'cf-connecting-ip': 'nope' } }, { preset: 'cloudflare' })).toBeNull();
   });
@@ -614,7 +648,10 @@ describe('checkAll', () => {
 
   it('counts every limit when all allow, and reports the one with the fewest left', async () => {
     const { ip, user } = pair(10, 3);
-    const result = await checkAll([{ limiter: ip, id: 'a' }, { limiter: user, id: 'u' }]);
+    const result = await checkAll([
+      { limiter: ip, id: 'a' },
+      { limiter: user, id: 'u' },
+    ]);
     expect(result.allowed).toBe(true);
     expect(result.decisions.map((d) => d.remaining)).toEqual([9, 2]);
     expect(result.decision).toBe(result.decisions[1]);
@@ -624,7 +661,10 @@ describe('checkAll', () => {
   it('counts nothing when one of them would deny', async () => {
     const { ip, user } = pair(1, 5);
     await ip.check('a');
-    const result = await checkAll([{ limiter: user, id: 'u' }, { limiter: ip, id: 'a' }]);
+    const result = await checkAll([
+      { limiter: user, id: 'u' },
+      { limiter: ip, id: 'a' },
+    ]);
     expect(result.allowed).toBe(false);
     expect(result.decision.status).toBe(429);
     expect(result.decision.headers.ratelimit).toContain('"ip"');
@@ -637,7 +677,10 @@ describe('checkAll', () => {
     await ip.check('a');
     tick(30_000);
     await user.check('u');
-    const result = await checkAll([{ limiter: ip, id: 'a' }, { limiter: user, id: 'u' }]);
+    const result = await checkAll([
+      { limiter: ip, id: 'a' },
+      { limiter: user, id: 'u' },
+    ]);
     expect(result.allowed).toBe(false);
     expect(result.decisions.map((d) => d.retryAfterMs)).toEqual([30_000, 60_000]);
     expect(result.decision).toBe(result.decisions[1]);
@@ -657,7 +700,11 @@ describe('checkAll', () => {
       windowMs: 60_000,
       onStoreError: 'closed',
     });
-    const result = await checkAll([{ limiter: ip, id: 'a' }, { limiter: racing, id: 'r' }, { limiter: user, id: 'u' }]);
+    const result = await checkAll([
+      { limiter: ip, id: 'a' },
+      { limiter: racing, id: 'r' },
+      { limiter: user, id: 'u' },
+    ]);
     expect(result.allowed).toBe(false);
     expect(result.decisions).toHaveLength(2);
     expect(result.decision).toBe(result.decisions[1]);
@@ -667,22 +714,35 @@ describe('checkAll', () => {
 
   it('weighs each limit by its own cost', async () => {
     const { ip, user } = pair(10, 10);
-    const first = await checkAll([{ limiter: ip, id: 'a' }, { limiter: user, id: 'u', cost: 6 }]);
+    const first = await checkAll([
+      { limiter: ip, id: 'a' },
+      { limiter: user, id: 'u', cost: 6 },
+    ]);
     expect(first.decisions.map((d) => d.remaining)).toEqual([9, 4]);
     // 6 more do not fit under the user limit, so the ip limit is not spent either.
-    const second = await checkAll([{ limiter: ip, id: 'a' }, { limiter: user, id: 'u', cost: 6 }]);
+    const second = await checkAll([
+      { limiter: ip, id: 'a' },
+      { limiter: user, id: 'u', cost: 6 },
+    ]);
     expect(second.allowed).toBe(false);
     expect((await ip.peek('a')).remaining).toBe(9);
   });
 
   it('follows onStoreError, needs a list and a store that can peek', async () => {
-    const down: Store = { tier: 'exact', hit: () => Promise.reject(new Error('down')), peek: () => Promise.reject(new Error('down')) };
+    const down: Store = {
+      tier: 'exact',
+      hit: () => Promise.reject(new Error('down')),
+      peek: () => Promise.reject(new Error('down')),
+    };
     const closed = createLimiter({ store: down, scope: 'c', limit: 1, windowMs: 1000, onStoreError: 'closed' });
     const refused = await checkAll([{ limiter: closed, id: 'x' }]);
     expect(refused.allowed).toBe(false);
     expect(refused.decision.status).toBe(503);
     const open = createLimiter({ store: down, scope: 'o', limit: 1, windowMs: 1000, onStoreError: 'open' });
-    const passed = await checkAll([{ limiter: open, id: 'x' }, { limiter: pair(2, 2).ip, id: 'a' }]);
+    const passed = await checkAll([
+      { limiter: open, id: 'x' },
+      { limiter: pair(2, 2).ip, id: 'a' },
+    ]);
     expect(passed.allowed).toBe(true);
     // A decision without a count never governs over one with it.
     expect(passed.decision.remaining).toBe(1);
@@ -709,13 +769,17 @@ describe('pending checks', () => {
       peek: (k, p, n) => (calls.push('peek'), inner.peek!(k, p, n)),
       refund: (k, p, s, n) => (calls.push('refund'), inner.refund!(k, p, s, n)),
     };
-    const make = (scope: string, limit: number) => createLimiter({ store, scope, limit, windowMs: 60_000, onStoreError: 'closed' });
+    const make = (scope: string, limit: number) =>
+      createLimiter({ store, scope, limit, windowMs: 60_000, onStoreError: 'closed' });
     return { calls, ip: make('ip', 5), user: make('user', 5) };
   };
 
   it('settles once: concurrent commits share one result and count once', async () => {
     const { calls, ip, user } = counting();
-    const pending = await peekAll([{ limiter: ip, id: 'a' }, { limiter: user, id: 'u' }]);
+    const pending = await peekAll([
+      { limiter: ip, id: 'a' },
+      { limiter: user, id: 'u' },
+    ]);
     expect(pending.settled).toBe(false);
     calls.length = 0;
     const [first, second] = await Promise.all([pending.commit(), pending.commit()]);
@@ -727,7 +791,10 @@ describe('pending checks', () => {
 
   it('refuses the other settlement while the first is still running', async () => {
     const { calls, ip, user } = counting();
-    const pending = await reserveAll([{ limiter: ip, id: 'a' }, { limiter: user, id: 'u' }]);
+    const pending = await reserveAll([
+      { limiter: ip, id: 'a' },
+      { limiter: user, id: 'u' },
+    ]);
     calls.length = 0;
     const cancelling = pending.cancel();
     const error = await pending.commit().catch((thrown: unknown) => thrown);
@@ -743,13 +810,22 @@ describe('pending checks', () => {
     const { calls, ip } = counting();
     // An exact store written before refund existed: it peeks and resets, but cannot refund.
     const old = createLimiter({
-      store: { tier: 'exact', hit: async () => ({ allowed: true, level: 0, ts: 0 }), peek: async () => ({ allowed: true, level: 0, ts: 0 }) },
+      store: {
+        tier: 'exact',
+        hit: async () => ({ allowed: true, level: 0, ts: 0 }),
+        peek: async () => ({ allowed: true, level: 0, ts: 0 }),
+      },
       scope: 'old',
       limit: 1,
       windowMs: 1000,
       onStoreError: 'closed',
     });
-    await expect(reserveAll([{ limiter: ip, id: 'a' }, { limiter: old, id: 'x' }])).rejects.toThrow(TypeError);
+    await expect(
+      reserveAll([
+        { limiter: ip, id: 'a' },
+        { limiter: old, id: 'x' },
+      ]),
+    ).rejects.toThrow(TypeError);
     expect(calls).toEqual([]);
     expect((await peekAll([{ limiter: old, id: 'x' }])).allowed).toBe(true);
   });
@@ -765,7 +841,11 @@ describe('createLockout', () => {
       windowMs: 60_000,
       onStoreError: 'closed',
     });
-    return { limiter, lockout: createLockout(resetOnSuccess === undefined ? { limiter } : { limiter, resetOnSuccess }), tick: (ms: number) => void (t += ms) };
+    return {
+      limiter,
+      lockout: createLockout(resetOnSuccess === undefined ? { limiter } : { limiter, resetOnSuccess }),
+      tick: (ms: number) => void (t += ms),
+    };
   };
 
   it('counts failures only, and refuses even a correct attempt once they are spent', async () => {

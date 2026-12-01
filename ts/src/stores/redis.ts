@@ -1,3 +1,4 @@
+import type { HitParams, RawHit, RawRefund, Store } from '../core/types.js';
 import {
   REDIS_HIT_LUA,
   REDIS_HIT_SHA1,
@@ -6,7 +7,6 @@ import {
   REDIS_REFUND_LUA,
   REDIS_REFUND_SHA1,
 } from '../generated/assets.js';
-import type { HitParams, RawHit, RawRefund, Store } from '../core/types.js';
 
 /**
  * The calls the store needs. Use `fromIoredis` or `fromNodeRedis`, or implement it yourself.
@@ -50,7 +50,14 @@ function isNoScript(error: unknown): boolean {
   return error instanceof Error && error.message.includes('NOSCRIPT');
 }
 
-async function evalScript(client: RedisEval, sha: string, script: string, key: string, args: string[], length: number): Promise<unknown[]> {
+async function evalScript(
+  client: RedisEval,
+  sha: string,
+  script: string,
+  key: string,
+  args: string[],
+  length: number,
+): Promise<unknown[]> {
   let reply: unknown;
   try {
     reply = await client.evalsha(sha, [key], args);

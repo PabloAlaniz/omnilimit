@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { Cluster as IORedisCluster, Redis as IORedis } from 'ioredis';
+import { Redis as IORedis, Cluster as IORedisCluster } from 'ioredis';
 import pg from 'pg';
 import { createClient, createCluster } from 'redis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createLimiter } from '../../src/core/limiter.js';
+import type { Store } from '../../src/core/types.js';
 import {
   REDIS_HIT_LUA,
   REDIS_HIT_SHA1,
@@ -11,12 +13,10 @@ import {
   REDIS_REFUND_LUA,
   REDIS_REFUND_SHA1,
 } from '../../src/generated/assets.js';
-import { createLimiter } from '../../src/core/limiter.js';
 import { fromRowQuery, MIGRATION_SQL, postgresStore } from '../../src/stores/postgres.js';
 import { fromIoredis, fromNodeRedis, redisStore } from '../../src/stores/redis.js';
-import type { Store } from '../../src/core/types.js';
 import { fuzzOf } from '../support/fuzz.js';
-import { runConcurrency, runRecipe, runSequence, vectorsOf, type Vector } from '../support/vectors.js';
+import { runConcurrency, runRecipe, runSequence, type Vector, vectorsOf } from '../support/vectors.js';
 
 // With OMNILIMIT_FUZZ_VECTORS, the vectors drawn for this run go to the real stores too.
 const sequences = [...vectorsOf('sequence'), ...fuzzOf('sequence')].filter((v) => v.tiers.includes('exact'));
@@ -27,7 +27,9 @@ const postgresUrls = (process.env['OMNILIMIT_TEST_POSTGRES_URLS'] ?? '').split('
 const clusterUrls = (process.env['OMNILIMIT_TEST_REDIS_CLUSTER_URLS'] ?? '').split(',').filter(Boolean);
 
 if (process.env['OMNILIMIT_REQUIRE_STORES'] && (!redisUrls.length || !postgresUrls.length || !clusterUrls.length)) {
-  throw new Error('OMNILIMIT_REQUIRE_STORES is set, but store URLs are missing: CI would pass without testing anything');
+  throw new Error(
+    'OMNILIMIT_REQUIRE_STORES is set, but store URLs are missing: CI would pass without testing anything',
+  );
 }
 
 function suite(name: string, getStore: () => Store): void {
@@ -182,7 +184,8 @@ for (const url of postgresUrls) {
       const key = `ol:test:${randomUUID()}`;
       const params = { limit: 1, windowMs: 5000, capacity: 5000, drainMs: 5000 };
       await store.hit(key, params, 1_000_000);
-      const read = async () => (await pool.query('SELECT level, ts_ms, expires_at_ms FROM omnilimit_state WHERE key = $1', [key])).rows;
+      const read = async () =>
+        (await pool.query('SELECT level, ts_ms, expires_at_ms FROM omnilimit_state WHERE key = $1', [key])).rows;
       const before = await read();
       expect((await store.hit(key, params, 1_001_000)).allowed).toBe(false);
       expect(await read()).toEqual(before);
@@ -191,7 +194,8 @@ for (const url of postgresUrls) {
     it('peek never writes, not even a placeholder row, and reset deletes the row', async () => {
       const key = `ol:test:${randomUUID()}`;
       const params = { limit: 1, windowMs: 5000, capacity: 5000, drainMs: 5000 };
-      const read = async () => (await pool.query('SELECT level, ts_ms, expires_at_ms FROM omnilimit_state WHERE key = $1', [key])).rows;
+      const read = async () =>
+        (await pool.query('SELECT level, ts_ms, expires_at_ms FROM omnilimit_state WHERE key = $1', [key])).rows;
       expect((await store.peek!(key, params)).allowed).toBe(true);
       expect(await read()).toEqual([]);
       await store.hit(key, params, 1_000_000);
@@ -205,7 +209,8 @@ for (const url of postgresUrls) {
     it('refund writes nothing for a missing row or when it gives nothing', async () => {
       const key = `ol:test:${randomUUID()}`;
       const params = { limit: 1, windowMs: 5000, capacity: 10_000, drainMs: 10_000 };
-      const read = async () => (await pool.query('SELECT level, ts_ms, expires_at_ms FROM omnilimit_state WHERE key = $1', [key])).rows;
+      const read = async () =>
+        (await pool.query('SELECT level, ts_ms, expires_at_ms FROM omnilimit_state WHERE key = $1', [key])).rows;
       expect(await store.refund!(key, params, 1_000_000, 1_000_000)).toEqual({ level: 0, ts: 1_000_000 });
       expect(await read()).toEqual([]);
       await store.hit(key, params, 1_000_000);
@@ -224,7 +229,12 @@ for (const url of postgresUrls) {
       fromRowQuery(async (sql, params) => {
         const { rows } = await pool.query(sql, params);
         return rows.map((row) =>
-          Object.fromEntries(Object.entries(row).map(([name, value]) => [name, typeof value === 'string' && /^\d+$/.test(value) ? BigInt(value) : value])),
+          Object.fromEntries(
+            Object.entries(row).map(([name, value]) => [
+              name,
+              typeof value === 'string' && /^\d+$/.test(value) ? BigInt(value) : value,
+            ]),
+          ),
         );
       }),
     );

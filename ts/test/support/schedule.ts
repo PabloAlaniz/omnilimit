@@ -5,11 +5,10 @@
 // same order: every store call waits at a gate, and the schedule says which caller goes next.
 import { expect } from 'vitest';
 import { createLimiter } from '../../src/core/limiter.js';
-import { checkAll, createLockout, reserveAll, type LimitEntry } from '../../src/core/recipes.js';
-import { memoryStore } from '../../src/stores/memory.js';
+import { checkAll, createLockout, type LimitEntry, reserveAll } from '../../src/core/recipes.js';
 import type { HitParams, Store } from '../../src/core/types.js';
+import { memoryStore } from '../../src/stores/memory.js';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Vector = any;
 
 interface Task {
@@ -69,7 +68,14 @@ class Turns {
   }
 }
 
-const task = (run: () => Promise<void>): Task => ({ run, started: false, done: false, release: null, finished: null, atGate: null });
+const task = (run: () => Promise<void>): Task => ({
+  run,
+  started: false,
+  done: false,
+  release: null,
+  finished: null,
+  atGate: null,
+});
 
 export interface OrderResult {
   allowed: number;
@@ -176,7 +182,11 @@ export async function runOrder(vector: Vector, picks: number[]): Promise<OrderRe
     }
   } else {
     const entries = (): LimitEntry[] =>
-      recipe.entries.map((entry: Vector) => ({ limiter: limiters[entry.limiter]!, id: entry.id, ...(entry.cost ? { cost: entry.cost } : {}) }));
+      recipe.entries.map((entry: Vector) => ({
+        limiter: limiters[entry.limiter]!,
+        id: entry.id,
+        ...(entry.cost ? { cost: entry.cost } : {}),
+      }));
     if (recipe.op === 'check_all') {
       await turns.run(
         callers.map(() =>

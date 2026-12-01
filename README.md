@@ -6,7 +6,7 @@ Rate limiting that behaves the same across stacks, and proves it.
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/PabloAlaniz/omnilimit/badge)](https://scorecard.dev/viewer/?uri=github.com/PabloAlaniz/omnilimit)
 
-> **Early release.** Available for TypeScript and [Python](python/README.md), using the same spec and vectors.
+> **Early release.** Available for TypeScript and [Python](python/README.md), using the same spec and vectors. A [Rust kernel](docs/kernel.md), a keyed limiter in fixed memory, passes the same vectors and is not published yet.
 
 Most rate limiters cover one framework and leave you to get three things right on your own.
 `omnilimit` makes them part of the contract:

@@ -30,7 +30,9 @@ const PROBE_HASH = 'fdefcb35a0101347ba82e9aacafc4a54df3b13bd5ec7824c35bf3a2f6814
 
 interface NodeCrypto {
   hash?: (algorithm: string, data: string, outputEncoding: 'hex') => string;
-  createHash?: (algorithm: string) => { update(data: string, inputEncoding: 'utf8'): { digest(encoding: 'hex'): string } };
+  createHash?: (algorithm: string) => {
+    update(data: string, inputEncoding: 'utf8'): { digest(encoding: 'hex'): string };
+  };
 }
 
 /**
@@ -64,7 +66,9 @@ export function keyDeriver(
   scope: string,
   policy: ResolvedPolicy,
   salt: string,
-  hash: KeyHash = (runtimeHash ??= nodeHash() ?? webHash),
+  // biome-ignore lint/suspicious/noAssignInExpressions: the runtime's hash is looked up once, on first use.
+  hash: KeyHash = (runtimeHash ??=
+    nodeHash() ?? webHash),
 ): (id: string) => string | Promise<string> {
   const shape = `${policy.limit}-${policy.windowMs}-${policy.burst}`;
   const prefix = `ol:${STATE_FORMAT}:${scope}:${shape}:`;
@@ -82,6 +86,12 @@ export function keyDeriver(
  * hold raw IPs. The policy is part of the key because levels are measured in window
  * units: changing a limit starts a new counter instead of misreading the old one.
  */
-export function deriveKey(scope: string, policy: ResolvedPolicy, salt: string, id: string, hash?: KeyHash): string | Promise<string> {
+export function deriveKey(
+  scope: string,
+  policy: ResolvedPolicy,
+  salt: string,
+  id: string,
+  hash?: KeyHash,
+): string | Promise<string> {
   return keyDeriver(scope, policy, salt, hash)(id);
 }

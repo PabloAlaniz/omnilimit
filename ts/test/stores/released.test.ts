@@ -7,15 +7,18 @@
 import { randomUUID } from 'node:crypto';
 import { Redis as IORedis } from 'ioredis';
 import { createLimiter as createReleased } from 'omnilimit-released';
-import { MIGRATION_SQL as RELEASED_MIGRATION_SQL, postgresStore as releasedPostgresStore } from 'omnilimit-released/postgres';
+import {
+  MIGRATION_SQL as RELEASED_MIGRATION_SQL,
+  postgresStore as releasedPostgresStore,
+} from 'omnilimit-released/postgres';
 import { fromIoredis as releasedFromIoredis, redisStore as releasedRedisStore } from 'omnilimit-released/redis';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLimiter } from '../../src/core/limiter.js';
+import type { Limiter, Store } from '../../src/core/types.js';
 import { MIGRATION_SQL, postgresStore } from '../../src/stores/postgres.js';
 import { fromIoredis, redisStore } from '../../src/stores/redis.js';
-import type { Limiter, Store } from '../../src/core/types.js';
-import { toPolicy, vectorsOf, type Vector } from '../support/vectors.js';
+import { toPolicy, type Vector, vectorsOf } from '../support/vectors.js';
 
 const redisUrls = (process.env['OMNILIMIT_TEST_REDIS_URLS'] ?? '').split(',').filter(Boolean);
 const postgresUrls = (process.env['OMNILIMIT_TEST_POSTGRES_URLS'] ?? '').split(',').filter(Boolean);
@@ -23,7 +26,10 @@ const postgresUrls = (process.env['OMNILIMIT_TEST_POSTGRES_URLS'] ?? '').split('
 // Vectors made only of hits and peeks: a reservation lives in one process, so a refund cannot
 // cross versions, and a reset would hide what the other version wrote.
 const shared = vectorsOf('sequence').filter(
-  (vector) => vector.tiers.includes('exact') && !vector.shadow && vector.steps.every((step: Vector) => step.op === undefined || step.op === 'peek'),
+  (vector) =>
+    vector.tiers.includes('exact') &&
+    !vector.shadow &&
+    vector.steps.every((step: Vector) => step.op === undefined || step.op === 'peek'),
 );
 
 type Check = Pick<Limiter, 'check' | 'peek'>;
@@ -32,7 +38,12 @@ function suite(name: string, stores: () => { current: Store; released: unknown }
   describe(name, () => {
     for (const first of ['released', 'current'] as const) {
       it.each(shared.map((v): [string, Vector] => [v.id, v]))(`%s, the ${first} version first`, async (_id, vector) => {
-        const options = { ...toPolicy(vector.policy), scope: vector.scope, salt: `${vector.salt}:${randomUUID()}`, onStoreError: 'closed' as const };
+        const options = {
+          ...toPolicy(vector.policy),
+          scope: vector.scope,
+          salt: `${vector.salt}:${randomUUID()}`,
+          onStoreError: 'closed' as const,
+        };
         const { current, released } = stores();
         const limiters: Record<'released' | 'current', Check> = {
           current: createLimiter({ ...options, store: current }),
@@ -44,7 +55,12 @@ function suite(name: string, stores: () => { current: Store; released: unknown }
           const call = { nowMs: step.at_ms as number, ...(step.cost ? { cost: step.cost as number } : {}) };
           const decision = step.op === 'peek' ? await limiter.peek(step.id, call) : await limiter.check(step.id, call);
           expect(
-            { allowed: decision.allowed, remaining: decision.remaining, reset_ms: decision.resetMs, retry_after_ms: decision.retryAfterMs },
+            {
+              allowed: decision.allowed,
+              remaining: decision.remaining,
+              reset_ms: decision.resetMs,
+              retry_after_ms: decision.retryAfterMs,
+            },
             `${vector.id} step ${index}, by the ${order[index % 2]} version`,
           ).toEqual({
             allowed: step.expect.allowed,
@@ -67,7 +83,10 @@ for (const url of redisUrls) {
     const client = new IORedis(url, { lazyConnect: true });
     beforeAll(() => client.connect());
     afterAll(() => client.disconnect());
-    suite('released and current', () => ({ current: redisStore(fromIoredis(client)), released: releasedRedisStore(releasedFromIoredis(client)) }));
+    suite('released and current', () => ({
+      current: redisStore(fromIoredis(client)),
+      released: releasedRedisStore(releasedFromIoredis(client)),
+    }));
   });
 }
 

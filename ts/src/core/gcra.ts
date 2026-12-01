@@ -44,7 +44,9 @@ const SHORTHAND_UNITS: Record<string, number> = { second: 1000, minute: 60_000, 
 export function parsePolicy(text: string): { limit: number; windowMs: number } {
   const match = typeof text === 'string' ? SHORTHAND_PATTERN.exec(text) : null;
   if (!match) {
-    throw new RangeError('omnilimit: a policy shorthand looks like "10/minute" or "5/15minute" (second, minute, hour, day)');
+    throw new RangeError(
+      'omnilimit: a policy shorthand looks like "10/minute" or "5/15minute" (second, minute, hour, day)',
+    );
   }
   const limit = Number(match[1]);
   const windowMs = Number(match[2] ?? '1') * (SHORTHAND_UNITS[match[3] as string] as number);
@@ -85,7 +87,11 @@ export function applyHit(state: MeterState | null, params: HitParams, nowMs: num
 }
 
 /** The decision `applyHit` would give, reporting the drained level. Never writes. */
-export function applyPeek(state: MeterState | null, params: HitParams, nowMs: number): RawHit & { level: number; ts: number } {
+export function applyPeek(
+  state: MeterState | null,
+  params: HitParams,
+  nowMs: number,
+): RawHit & { level: number; ts: number } {
   const ts = state?.ts ?? nowMs;
   const level = state?.level ?? 0;
   const t = Math.max(nowMs, ts);
@@ -126,7 +132,12 @@ export interface MeterView {
  * Derive the public numbers from a level. All port divisions live here. `amount` is what the
  * request added or tried to add: `windowMs` times its cost.
  */
-export function viewOf(allowed: boolean, level: number, params: HitParams, amount: number = params.windowMs): MeterView {
+export function viewOf(
+  allowed: boolean,
+  level: number,
+  params: HitParams,
+  amount: number = params.windowMs,
+): MeterView {
   const { capacity, windowMs, limit } = params;
   const remaining = Math.floor((capacity - level) / windowMs);
   const resetMs = ceilDiv(level, limit);

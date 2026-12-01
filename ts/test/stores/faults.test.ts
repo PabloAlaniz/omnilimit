@@ -7,10 +7,10 @@ import pg from 'pg';
 import { createClient } from 'redis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLimiter } from '../../src/core/limiter.js';
+import type { Limiter, Store } from '../../src/core/types.js';
 import { MIGRATION_SQL, postgresStore } from '../../src/stores/postgres.js';
 import { fromIoredis, fromNodeRedis, redisStore } from '../../src/stores/redis.js';
-import type { Limiter, Store } from '../../src/core/types.js';
-import { faultProxy, until, type FaultProxy } from '../support/fault-proxy.js';
+import { type FaultProxy, faultProxy, until } from '../support/fault-proxy.js';
 
 const redisUrls = (process.env['OMNILIMIT_TEST_REDIS_URLS'] ?? '').split(',').filter(Boolean);
 const postgresUrls = (process.env['OMNILIMIT_TEST_POSTGRES_URLS'] ?? '').split(',').filter(Boolean);
@@ -52,7 +52,15 @@ function suite(name: string, target: string, client: Client): void {
     };
 
     const pair = async (onStoreError: 'open' | 'closed' = 'closed') => {
-      const options = { limit: 1, windowMs: 60_000, burst: BURST, scope: 'faults', salt: randomUUID(), onStoreError, storeTimeoutMs: TIMEOUT_MS };
+      const options = {
+        limit: 1,
+        windowMs: 60_000,
+        burst: BURST,
+        scope: 'faults',
+        salt: randomUUID(),
+        onStoreError,
+        storeTimeoutMs: TIMEOUT_MS,
+      };
       const through = createLimiter({ ...options, store: faulty.store });
       await warm(through);
       const straight = createLimiter({ ...options, store: direct.store });
@@ -60,7 +68,8 @@ function suite(name: string, target: string, client: Client): void {
     };
 
     /** The client is usable again: it reconnected, or its held replies arrived. */
-    const recovered = (limiter: Limiter) => until(async () => (await limiter.peek('a')).reason !== 'store_error', 'the client to recover', 10_000);
+    const recovered = (limiter: Limiter) =>
+      until(async () => (await limiter.peek('a')).reason !== 'store_error', 'the client to recover', 10_000);
 
     it('a reply that never comes is a store failure at the timeout, and the hit counted once', async () => {
       const { through, used } = await pair();

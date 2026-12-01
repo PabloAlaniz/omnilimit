@@ -2,15 +2,25 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
-import { memoryStore } from '../../src/stores/memory.js';
+import { problemDetails } from '../../src/adapters/shared.js';
 import { assertScope, parsePolicy, resolvePolicy } from '../../src/core/gcra.js';
 import { deriveKey } from '../../src/core/key.js';
 import { createLimiter } from '../../src/core/limiter.js';
-import { cloudflareBindingStore } from '../../src/stores/cloudflare.js';
-import { problemDetails } from '../../src/adapters/shared.js';
-import { canonicalIp, explainClientIp, maskIp, resolveClientIp, type IpStrategy } from '../../src/ip/index.js';
 import type { Store } from '../../src/core/types.js';
-import { allVectors, runConcurrency, runRecipe, runSequence, shadowedField, SPEC_DIR, toPolicy, vectorsOf, type Vector } from '../support/vectors.js';
+import { canonicalIp, explainClientIp, type IpStrategy, maskIp, resolveClientIp } from '../../src/ip/index.js';
+import { cloudflareBindingStore } from '../../src/stores/cloudflare.js';
+import { memoryStore } from '../../src/stores/memory.js';
+import {
+  allVectors,
+  runConcurrency,
+  runRecipe,
+  runSequence,
+  SPEC_DIR,
+  shadowedField,
+  toPolicy,
+  type Vector,
+  vectorsOf,
+} from '../support/vectors.js';
 
 describe('vector files', () => {
   it('cover every kind', () => {
@@ -75,11 +85,15 @@ describe('ip vectors', () => {
     }
   });
   it('explains a preset as the strategy it stands for', () => {
-    expect(explainClientIp({ headers: {}, peer: null }, { preset: 'cloudflare' }).warnings.map((w) => w.code)).toEqual(['source_missing']);
-    expect(explainClientIp({ headers: { 'x-forwarded-for': '10.0.0.1' }, peer: '10.0.0.2' }, { preset: 'direct' }).warnings.map((w) => w.code)).toEqual([
-      'not_public',
-      'forwarding_headers_ignored',
+    expect(explainClientIp({ headers: {}, peer: null }, { preset: 'cloudflare' }).warnings.map((w) => w.code)).toEqual([
+      'source_missing',
     ]);
+    expect(
+      explainClientIp(
+        { headers: { 'x-forwarded-for': '10.0.0.1' }, peer: '10.0.0.2' },
+        { preset: 'direct' },
+      ).warnings.map((w) => w.code),
+    ).toEqual(['not_public', 'forwarding_headers_ignored']);
   });
   it.each<[string, Vector]>(vector.masks.map((m: Vector) => [`${m.ip}/${m.prefix}`, m]))('mask %s', (_name, m) => {
     expect(maskIp(m.ip, m.prefix)).toBe(m.expect);
@@ -159,7 +173,12 @@ describe('contract vectors', () => {
 
   it('validates costs', async () => {
     const vector = bySubject('cost');
-    const limiter = createLimiter({ ...toPolicy(vector.policy), store: memoryStore(), scope: 'c', onStoreError: 'closed' });
+    const limiter = createLimiter({
+      ...toPolicy(vector.policy),
+      store: memoryStore(),
+      scope: 'c',
+      onStoreError: 'closed',
+    });
     expect(vector.cases.filter((c: Vector) => c.valid).length).toBeGreaterThan(2);
     for (const c of vector.cases) {
       const context = JSON.stringify(c);
@@ -238,7 +257,16 @@ describe('contract vectors', () => {
 
 describe('canonicalIp', () => {
   it('rejects malformed IPv6', () => {
-    for (const bad of ['1::2::3', ':::', '12345::', '1:2:3:4:5:6:7', '1:2:3:4:5:6:7:8:9', '::1.2.3', '1:2:3:4:5:6:7::8', 'g::1']) {
+    for (const bad of [
+      '1::2::3',
+      ':::',
+      '12345::',
+      '1:2:3:4:5:6:7',
+      '1:2:3:4:5:6:7:8:9',
+      '::1.2.3',
+      '1:2:3:4:5:6:7::8',
+      'g::1',
+    ]) {
       expect(canonicalIp(bad), bad).toBeNull();
     }
     expect(canonicalIp(null)).toBeNull();
