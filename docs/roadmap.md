@@ -7,7 +7,8 @@ behaviour across ports, verified by vectors from the independent generator.
 
 | Version | Contents |
 |---|---|
-| Next release | The `Forwarded` header as a client IP strategy, problem details responses, and `explainClientIp` |
+| Next release | [The kernel](kernel.md): a keyed limiter in fixed memory for Rust, versioned but not published yet |
+| 0.6 | The `Forwarded` header as a client IP strategy, problem details responses, and `explainClientIp` |
 | 0.5 | Shadow mode: decide and count, report through `onEvent`, but never deny |
 | 0.4 | `reserve` and `refund`, combined checks in two phases, lockouts over several limits |
 | 0.3 | See [done in 0.3](#done-in-03) |
