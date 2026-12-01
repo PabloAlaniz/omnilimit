@@ -1,21 +1,21 @@
 import {
+  type Denial,
   defaultDenialResponse,
   evaluate,
-  ipKey,
-  PROBLEM_JSON,
-  problemDetails,
-  toDenial,
-  type Denial,
   type IpKeyOptions,
+  ipKey,
   type KeyContext,
   type KeyFn,
   type LimiterSource,
   type MissingKeyPolicy,
+  PROBLEM_JSON,
   type ProblemDetails,
+  problemDetails,
+  toDenial,
 } from './shared.js';
 
-export { ipKey, PROBLEM_JSON, problemDetails };
 export type { Denial, IpKeyOptions, KeyContext, KeyFn, LimiterSource, MissingKeyPolicy, ProblemDetails };
+export { ipKey, PROBLEM_JSON, problemDetails };
 
 export interface WebKeyContext<Extra = unknown> extends KeyContext {
   request: Request;
@@ -71,7 +71,11 @@ export async function checkRateLimit<Extra = undefined>(
   const outcome = await evaluate(options, { headers: request.headers, peer, request, extra });
   if (outcome.kind === 'deny') {
     const denial = toDenial(outcome);
-    return { denied: options.onDenied ? await options.onDenied(denial, request) : defaultDenialResponse(denial, options.problemDetails) };
+    return {
+      denied: options.onDenied
+        ? await options.onDenied(denial, request)
+        : defaultDenialResponse(denial, options.problemDetails),
+    };
   }
   return { headers: outcome.headers };
 }

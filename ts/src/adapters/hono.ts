@@ -1,21 +1,21 @@
 import {
+  type Denial,
   defaultDenialResponse,
   evaluate,
-  ipKey,
-  PROBLEM_JSON,
-  problemDetails,
-  toDenial,
-  type Denial,
   type IpKeyOptions,
+  ipKey,
   type KeyContext,
   type KeyFn,
   type LimiterSource,
   type MissingKeyPolicy,
+  PROBLEM_JSON,
   type ProblemDetails,
+  problemDetails,
+  toDenial,
 } from './shared.js';
 
-export { ipKey, PROBLEM_JSON, problemDetails };
 export type { Denial, IpKeyOptions, KeyContext, KeyFn, LimiterSource, MissingKeyPolicy, ProblemDetails };
+export { ipKey, PROBLEM_JSON, problemDetails };
 
 /** The parts of Hono's `Context` this adapter touches. */
 export interface HonoContextLike {
@@ -59,6 +59,7 @@ function nodePeer(c: HonoContextLike): string | null {
 
 export function rateLimit<C extends HonoContextLike = HonoContextLike>(options: HonoRateLimitOptions<C>) {
   const readPeer = options.peer ?? nodePeer;
+  // biome-ignore lint/suspicious/noConfusingVoidType: Hono's own middleware type returns `Response | void`.
   return async (c: C, next: () => Promise<void>): Promise<Response | void> => {
     const outcome = await evaluate(options, { headers: c.req.raw.headers, peer: readPeer(c) ?? null, c });
     if (outcome.kind === 'deny') {

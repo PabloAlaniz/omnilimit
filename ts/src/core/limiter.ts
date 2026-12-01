@@ -100,7 +100,16 @@ export function createLimiter(options: LimiterOptions): Limiter {
     if (hit.level === null) {
       const retryAfterMs = hit.allowed ? null : (hit.retryAfterMs ?? policy.windowMs);
       return finish(
-        { allowed: hit.allowed, reason, status, remaining: null, resetMs: null, retryAfterMs, tier: store.tier, shadowed: false },
+        {
+          allowed: hit.allowed,
+          reason,
+          status,
+          remaining: null,
+          resetMs: null,
+          retryAfterMs,
+          tier: store.tier,
+          shadowed: false,
+        },
         retryAfterMs ?? 0,
       );
     }
@@ -240,7 +249,9 @@ export function createLimiter(options: LimiterOptions): Limiter {
       const params = weighed(reserveOptions?.cost);
       const derived = keyOf(id);
       const key = typeof derived === 'string' ? derived : await derived;
-      const { decision, hit } = await decideRaw('check', params.windowMs, () => store.hit(key, params, reserveOptions?.nowMs));
+      const { decision, hit } = await decideRaw('check', params.windowMs, () =>
+        store.hit(key, params, reserveOptions?.nowMs),
+      );
       // Only what the store counted can be given back: not a denial, shadowed or not, and not an
       // `open` failure.
       if (!hit?.allowed || hit.ts === null) return { decision, reservation: null };

@@ -1,5 +1,5 @@
-import { POSTGRES_MIGRATION_SQL } from '../generated/assets.js';
 import type { HitParams, RawHit, RawRefund, Store } from '../core/types.js';
+import { POSTGRES_MIGRATION_SQL } from '../generated/assets.js';
 
 /** Structurally compatible with a `pg` Pool or Client. */
 export interface PgQueryable {

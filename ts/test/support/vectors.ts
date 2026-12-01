@@ -3,29 +3,28 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
 import { resolvePolicy } from '../../src/core/gcra.js';
-import { createLimiter } from '../../src/core/limiter.js';
 import { buildHeaders } from '../../src/core/headers.js';
 import { deriveKey } from '../../src/core/key.js';
+import { createLimiter } from '../../src/core/limiter.js';
 import {
+  type CombinedDecision,
   checkAll,
   createLockout,
-  peekAll,
-  reserveAll,
-  SettledError,
-  type CombinedDecision,
   type Lockout,
   type LockoutGate,
   type Pending,
+  peekAll,
+  reserveAll,
+  SettledError,
 } from '../../src/core/recipes.js';
-import { cloudflareBindingStore } from '../../src/stores/cloudflare.js';
-import { runRecipeConcurrency, type ConcurrencySummary } from './concurrency.js';
 import type { Decision, HitParams, Limiter, RawHit, RawRefund, Reservation, Store } from '../../src/core/types.js';
+import { cloudflareBindingStore } from '../../src/stores/cloudflare.js';
+import { type ConcurrencySummary, runRecipeConcurrency } from './concurrency.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const SPEC_DIR = join(here, '..', '..', '..', 'spec');
 const VECTOR_DIR = join(SPEC_DIR, 'vectors');
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Vector = any;
 
 function walk(dir: string): string[] {
@@ -84,7 +83,9 @@ export async function runSequence(vector: Vector, store: Store, saltSuffix = '')
     },
   });
   // Hits that a later step refunds are reservations; the rest stay plain checks.
-  const refunded = new Set<number>(vector.steps.filter((step: Vector) => step.op === 'refund').map((step: Vector) => step.of));
+  const refunded = new Set<number>(
+    vector.steps.filter((step: Vector) => step.op === 'refund').map((step: Vector) => step.of),
+  );
   const reservations = new Map<number, Reservation | null>();
   for (const [index, step] of vector.steps.entries()) {
     const context = `${vector.id} step ${index}`;
@@ -105,7 +106,7 @@ export async function runSequence(vector: Vector, store: Store, saltSuffix = '')
     const options = { nowMs: step.at_ms, ...(step.cost ? { cost: step.cost } : {}) };
     // A shadow limiter never calls the header function, so nothing may carry over from a step before.
     profiles = { 'draft-11': {}, legacy: {} };
-    let decision;
+    let decision: Decision;
     if (step.op === 'peek') decision = await limiter.peek(step.id, options);
     else if (refunded.has(index)) {
       const reserved = await limiter.reserve(step.id, options);
@@ -147,17 +148,22 @@ export function expectConcurrency(vector: Vector, got: ConcurrencySummary): void
   if (vector.expect_levels !== undefined) expect(got.levels, context).toEqual(vector.expect_levels);
   for (const [name, config] of Object.entries<Vector>(vector.limiters)) {
     const { burst, window_ms: window } = config.policy;
-    if (vector.levels_within_capacity) expect(got.levels[name], `${context}: ${name}`).toBeLessThanOrEqual(burst * window);
+    if (vector.levels_within_capacity)
+      expect(got.levels[name], `${context}: ${name}`).toBeLessThanOrEqual(burst * window);
     if (vector.levels_match_counted) expect(got.levels[name], `${context}: ${name}`).toBe(got.counted[name]! * window);
     // An allowed result was counted under every limit it names.
     const entry = (vector.recipe.entries ?? vector.recipe.lockout.limits).find((e: Vector) => e.limiter === name);
-    if (vector.recipe.op === 'check_all') expect(got.counted[name], `${context}: ${name}`).toBeGreaterThanOrEqual(got.allowed * (entry.cost ?? 1));
+    if (vector.recipe.op === 'check_all')
+      expect(got.counted[name], `${context}: ${name}`).toBeGreaterThanOrEqual(got.allowed * (entry.cost ?? 1));
   }
 }
 
 export async function runConcurrency(vector: Vector, store: Store, saltSuffix = ''): Promise<void> {
   if (vector.recipe) {
-    expectConcurrency(vector, await runRecipeConcurrency({ createLimiter, checkAll, reserveAll, createLockout }, vector, store, saltSuffix));
+    expectConcurrency(
+      vector,
+      await runRecipeConcurrency({ createLimiter, checkAll, reserveAll, createLockout }, vector, store, saltSuffix),
+    );
     return;
   }
   const limiter = createLimiter({
@@ -218,7 +224,11 @@ export async function runRecipe(vector: Vector, store: Store, saltSuffix = ''): 
   const salt = `${vector.salt}${saltSuffix}`;
   const timeline: Vector[] = vector.timeline;
   const ids = new Set<string>(
-    timeline.flatMap((step) => [...(step.entries ?? []).map((e: Vector) => e.id), ...(step.ids ?? []), ...(step.id === undefined ? [] : [step.id])]),
+    timeline.flatMap((step) => [
+      ...(step.entries ?? []).map((e: Vector) => e.id),
+      ...(step.ids ?? []),
+      ...(step.id === undefined ? [] : [step.id]),
+    ]),
   );
   const storeTimeoutMs = timeline.some((step) => step.fault === 'timeout') ? 250 : 10_000;
   let now = 0;
@@ -239,17 +249,29 @@ export async function runRecipe(vector: Vector, store: Store, saltSuffix = ''): 
     const call = <T>(op: Call['op'], k: string, run: () => Promise<T>): Promise<T> => {
       const fault = faults.get(name);
       const failed = fault?.on.includes(op) ?? false;
-      calls.push({ op, limiter: name, id: idOf.get(k) ?? `unknown key ${k}`, ...(failed ? { failed: true as const } : {}) });
+      calls.push({
+        op,
+        limiter: name,
+        id: idOf.get(k) ?? `unknown key ${k}`,
+        ...(failed ? { failed: true as const } : {}),
+      });
       if (!failed) return run();
-      return fault!.fault === 'timeout' ? new Promise<T>(() => {}) : Promise.reject(new Error('omnilimit test: injected fault'));
+      return fault!.fault === 'timeout'
+        ? new Promise<T>(() => {})
+        : Promise.reject(new Error('omnilimit test: injected fault'));
     };
     const wrapped: Store = {
       tier: inner.tier,
       hit: (k, params) => call('hit', k, () => inner.hit(k, params, now)),
-      ...(inner.peek ? { peek: (k: string, params: HitParams) => call('peek', k, () => inner.peek!(k, params, now)) } : {}),
+      ...(inner.peek
+        ? { peek: (k: string, params: HitParams) => call('peek', k, () => inner.peek!(k, params, now)) }
+        : {}),
       ...(inner.reset ? { reset: (k: string) => call('reset', k, () => inner.reset!(k)) } : {}),
       ...(inner.refund
-        ? { refund: (k: string, params: HitParams, sinceMs: number) => call('refund', k, () => inner.refund!(k, params, sinceMs, now)) }
+        ? {
+            refund: (k: string, params: HitParams, sinceMs: number) =>
+              call('refund', k, () => inner.refund!(k, params, sinceMs, now)),
+          }
         : {}),
     };
     limiters[name] = createLimiter({
@@ -270,7 +292,10 @@ export async function runRecipe(vector: Vector, store: Store, saltSuffix = ''): 
     if (Array.isArray(given)) {
       expect(given, `${vector.id}: the earlier form takes one limit`).toHaveLength(1);
       const [limit] = given as [Vector];
-      const single = createLockout({ limiter: limiters[limit.limiter]!, resetOnSuccess: limit.reset_on_success ?? true });
+      const single = createLockout({
+        limiter: limiters[limit.limiter]!,
+        resetOnSuccess: limit.reset_on_success ?? true,
+      });
       lockouts[name] = {
         earlier: true,
         lockout: { begin: (ids) => single.begin(ids[0]!), attempt: (ids, verify) => single.attempt(ids[0]!, verify) },
@@ -289,7 +314,8 @@ export async function runRecipe(vector: Vector, store: Store, saltSuffix = ''): 
   }
 
   const withCost = (cost: number | undefined) => (cost === undefined ? {} : { cost });
-  const entriesOf = (step: Vector) => step.entries.map((e: Vector) => ({ limiter: limiters[e.limiter]!, id: e.id, ...withCost(e.cost) }));
+  const entriesOf = (step: Vector) =>
+    step.entries.map((e: Vector) => ({ limiter: limiters[e.limiter]!, id: e.id, ...withCost(e.cost) }));
   const handles = new Map<string, Pending>();
   const gates = new Map<string, LockoutGate>();
   const settledOf = (handle: string) => (handles.get(handle) ?? gates.get(handle))!;
@@ -361,7 +387,13 @@ export async function runRecipe(vector: Vector, store: Store, saltSuffix = ''): 
             return step.verify;
           });
           const { governing, decisions } = combined(attempt);
-          got['result'] = { allowed: attempt.allowed, verified: attempt.verified, verify_ran: verifyRan, governing, decisions };
+          got['result'] = {
+            allowed: attempt.allowed,
+            verified: attempt.verified,
+            verify_ran: verifyRan,
+            governing,
+            decisions,
+          };
           if (attempt.allowed && attempt.verified) {
             expect(attempt.resets, context).toBeDefined();
             if (!earlier) got['result'] = { ...(got['result'] as object), resets: attempt.resets };

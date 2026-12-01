@@ -1,7 +1,8 @@
 // A TCP proxy between a client and a real store that can lose what a network loses: the reply,
 // the request, or the connection in the middle of a call.
-import { createServer, connect, type Socket } from 'node:net';
+
 import type { AddressInfo } from 'node:net';
+import { connect, createServer, type Socket } from 'node:net';
 
 type Mode = 'pass' | 'hold-replies' | 'hold-requests';
 
@@ -65,7 +66,8 @@ export async function faultProxy(target: string): Promise<FaultProxy> {
   url.hostname = '127.0.0.1';
   url.port = String((server.address() as AddressInfo).port);
 
-  const total = (pick: (link: Link) => Buffer[]) => [...links].reduce((sum, link) => sum + pick(link).reduce((n, chunk) => n + chunk.length, 0), 0);
+  const total = (pick: (link: Link) => Buffer[]) =>
+    [...links].reduce((sum, link) => sum + pick(link).reduce((n, chunk) => n + chunk.length, 0), 0);
   return {
     url: url.toString(),
     holdReplies: () => void (mode = 'hold-replies'),

@@ -4,9 +4,7 @@
  */
 
 /** Any way of reading a lowercase header name. */
-export type HeaderSource =
-  | { get(name: string): string | null }
-  | Record<string, string | string[] | undefined>;
+export type HeaderSource = { get(name: string): string | null } | Record<string, string | string[] | undefined>;
 
 export type IpPreset = 'cloudflare' | 'cloud-run' | 'cloud-run-lb' | 'vercel' | 'direct';
 
@@ -221,7 +219,8 @@ function fromForwarded(value: string | null, hops: number): string | null {
 }
 
 const assertHops = (hops: unknown): void => {
-  if (!Number.isSafeInteger(hops) || (hops as number) < 0) throw new RangeError('omnilimit: hops must be a non-negative integer');
+  if (!Number.isSafeInteger(hops) || (hops as number) < 0)
+    throw new RangeError('omnilimit: hops must be a non-negative integer');
 };
 
 /**
@@ -246,7 +245,12 @@ export function resolveClientIp(input: IpInput, strategy: IpStrategy): string | 
   return canonicalIp(input.peer);
 }
 
-export type IpWarningCode = 'source_missing' | 'chain_too_short' | 'not_an_address' | 'not_public' | 'forwarding_headers_ignored';
+export type IpWarningCode =
+  | 'source_missing'
+  | 'chain_too_short'
+  | 'not_an_address'
+  | 'not_public'
+  | 'forwarding_headers_ignored';
 
 export interface IpWarning {
   /** Stable, and the same in every port: see "Explaining a resolution" in the spec. */
@@ -262,8 +266,10 @@ export interface ClientIpReport {
 }
 
 const WARNINGS: Record<IpWarningCode, string> = {
-  source_missing: 'the header or peer address this strategy reads is absent: the request did not come through the proxy you configured for',
-  chain_too_short: 'the forwarding chain has no entry at this hop count: hops is higher than the number of proxies that append to it',
+  source_missing:
+    'the header or peer address this strategy reads is absent: the request did not come through the proxy you configured for',
+  chain_too_short:
+    'the forwarding chain has no entry at this hop count: hops is higher than the number of proxies that append to it',
   not_an_address: 'the value in the trusted position is not a valid address',
   not_public:
     'the address resolved is private, loopback or link-local: it is most likely one of your own proxies, so every client behind it shares one bucket. Raise hops, or read the header your edge sets',
@@ -275,7 +281,13 @@ function isNotPublic(ip: string): boolean {
   if (!ip.includes(':')) {
     const [a, b] = ip.split('.').map(Number) as [number, number];
     return (
-      a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
     );
   }
   const groups = parseIpv6(ip) as number[];
@@ -300,19 +312,25 @@ export function explainClientIp(input: IpInput, strategy: IpStrategy): ClientIpR
   const codes: IpWarningCode[] = [];
   if (ip === null) {
     if ('xff' in resolved || 'forwarded' in resolved) {
-      const [name, hops] = 'xff' in resolved ? ['x-forwarded-for', resolved.xff.hops] : ['forwarded', resolved.forwarded.hops];
+      const [name, hops] =
+        'xff' in resolved ? ['x-forwarded-for', resolved.xff.hops] : ['forwarded', resolved.forwarded.hops];
       const value = readHeader(input.headers, name as string);
       if (value === null) codes.push('source_missing');
       else codes.push(value.split(',').length <= (hops as number) ? 'chain_too_short' : 'not_an_address');
     } else if ('header' in resolved) {
-      codes.push(readHeader(input.headers, resolved.header.toLowerCase()) === null ? 'source_missing' : 'not_an_address');
+      codes.push(
+        readHeader(input.headers, resolved.header.toLowerCase()) === null ? 'source_missing' : 'not_an_address',
+      );
     } else {
       codes.push(input.peer ? 'not_an_address' : 'source_missing');
     }
   } else if (isNotPublic(ip)) {
     codes.push('not_public');
   }
-  if ('peer' in resolved && (readHeader(input.headers, 'x-forwarded-for') !== null || readHeader(input.headers, 'forwarded') !== null)) {
+  if (
+    'peer' in resolved &&
+    (readHeader(input.headers, 'x-forwarded-for') !== null || readHeader(input.headers, 'forwarded') !== null)
+  ) {
     codes.push('forwarding_headers_ignored');
   }
   return { ip, warnings: codes.map((code) => ({ code, message: WARNINGS[code] })) };

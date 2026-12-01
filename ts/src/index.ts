@@ -1,14 +1,11 @@
-export { createLimiter } from './core/limiter.js';
 export { parsePolicy } from './core/gcra.js';
+export { createLimiter } from './core/limiter.js';
 export {
-  checkAll,
-  createLockout,
-  peekAll,
-  reserveAll,
-  SettledError,
   type Attempt,
   type Cancelled,
   type CombinedDecision,
+  checkAll,
+  createLockout,
   type LimitEntry,
   type Lockout,
   type LockoutGate,
@@ -16,10 +13,11 @@ export {
   type LockoutOptions,
   type MultiLockoutOptions,
   type Pending,
+  peekAll,
+  reserveAll,
+  SettledError,
   type Succeeded,
 } from './core/recipes.js';
-export { memoryStore, type MemoryStoreOptions } from './stores/memory.js';
-export { SPEC_VERSION } from './generated/assets.js';
 export type {
   Decision,
   DecisionReason,
@@ -38,3 +36,5 @@ export type {
   Store,
   Tier,
 } from './core/types.js';
+export { SPEC_VERSION } from './generated/assets.js';
+export { type MemoryStoreOptions, memoryStore } from './stores/memory.js';

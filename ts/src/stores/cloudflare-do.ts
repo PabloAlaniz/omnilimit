@@ -105,7 +105,9 @@ export function durableObjectStore(namespace: OmnilimitNamespace | undefined): S
     },
     async refund(key: string, params: HitParams, sinceMs: number, nowMs?: number): Promise<RawRefund> {
       const stub = stubFor(key);
-      const reply = await (nowMs === undefined ? stub.refund(plain(params), sinceMs) : stub.refund(plain(params), sinceMs, nowMs));
+      const reply = await (nowMs === undefined
+        ? stub.refund(plain(params), sinceMs)
+        : stub.refund(plain(params), sinceMs, nowMs));
       return { level: reply.level, ts: reply.ts };
     },
   };

@@ -56,7 +56,15 @@ class Buckets {
       bucket.expiresAt = entry.expiresAt;
       return;
     }
-    const created: Bucket = { level: entry.level, ts: entry.ts, expiresAt: entry.expiresAt, key, seq: 0, older: null as never, newer: null as never };
+    const created: Bucket = {
+      level: entry.level,
+      ts: entry.ts,
+      expiresAt: entry.expiresAt,
+      key,
+      seq: 0,
+      older: null as never,
+      newer: null as never,
+    };
     this.byKey.set(key, created);
     this.append(created);
   }

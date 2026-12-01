@@ -1,7 +1,8 @@
 // The recipe form of `concurrency` vectors, without vitest: it also runs inside workerd, against
 // the built package, so the functions it needs are passed in.
-import type { LimitEntry, checkAll, createLockout, reserveAll } from '../../src/core/recipes.js';
+
 import type { createLimiter } from '../../src/core/limiter.js';
+import type { checkAll, createLockout, LimitEntry, reserveAll } from '../../src/core/recipes.js';
 import type { Decision, HitParams, Store } from '../../src/core/types.js';
 
 export interface RecipeApi {
@@ -23,7 +24,6 @@ export interface ConcurrencySummary {
   errors: number;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Vector = any;
 
 /**
@@ -31,7 +31,12 @@ type Vector = any;
  * wrapper that passes the vector's time as `nowMs` and remembers its key, so its level can be
  * read afterwards. Gates and pendings open all at once, and then all settle at once.
  */
-export async function runRecipeConcurrency(api: RecipeApi, vector: Vector, store: Store, saltSuffix = ''): Promise<ConcurrencySummary> {
+export async function runRecipeConcurrency(
+  api: RecipeApi,
+  vector: Vector,
+  store: Store,
+  saltSuffix = '',
+): Promise<ConcurrencySummary> {
   const now: number = vector.at_ms;
   const seen: Record<string, { key: string; params: HitParams }> = {};
   const counted: Record<string, number> = {};
@@ -99,7 +104,11 @@ export async function runRecipeConcurrency(api: RecipeApi, vector: Vector, store
     }
   } else {
     const entries = (): LimitEntry[] =>
-      recipe.entries.map((entry: Vector) => ({ limiter: limiters[entry.limiter]!, id: entry.id, ...(entry.cost ? { cost: entry.cost } : {}) }));
+      recipe.entries.map((entry: Vector) => ({
+        limiter: limiters[entry.limiter]!,
+        id: entry.id,
+        ...(entry.cost ? { cost: entry.cost } : {}),
+      }));
     if (recipe.op === 'check_all') {
       allowed = allowedOf((await each(() => api.checkAll(entries()))).map(failures));
     } else {

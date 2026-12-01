@@ -176,6 +176,8 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "pnpm build && tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
     "test": "vitest run test/core",
     "test:stores": "vitest run test/stores",
     "test:adapters": "vitest run test/adapters",
@@ -187,6 +189,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
+    "@biomejs/biome": "2.6.9",
     "@types/express": "^5.0.0",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.11.0",

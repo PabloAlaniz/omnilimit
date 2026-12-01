@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { parsePolicy, resolvePolicy } from '../../src/core/gcra.js';
 import { deriveKey } from '../../src/core/key.js';
-import { maskIp, resolveClientIp, type IpStrategy } from '../../src/ip/index.js';
+import { type IpStrategy, maskIp, resolveClientIp } from '../../src/ip/index.js';
 import { memoryStore } from '../../src/stores/memory.js';
 import { fuzzOf, fuzzSeed, fuzzVectors, withSeed } from '../support/fuzz.js';
 import { runOrder } from '../support/schedule.js';
@@ -14,7 +14,14 @@ const subject = (name: string): Vector[] => fuzzOf('contract').filter((vector) =
 
 describe.skipIf(fuzzSeed === null)(`fuzz vectors, seed ${fuzzSeed}`, () => {
   it('has every kind', () => {
-    expect([...new Set(fuzzVectors.map((vector) => vector.kind))].sort()).toEqual(['contract', 'interleaving', 'ip', 'key', 'recipe', 'sequence']);
+    expect([...new Set(fuzzVectors.map((vector) => vector.kind))].sort()).toEqual([
+      'contract',
+      'interleaving',
+      'ip',
+      'key',
+      'recipe',
+      'sequence',
+    ]);
   });
 
   it.each(named(fuzzOf('sequence')))('%s', async (_id, vector) => {

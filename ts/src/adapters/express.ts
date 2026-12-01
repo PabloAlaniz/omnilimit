@@ -1,20 +1,20 @@
 import {
-  evaluate,
-  ipKey,
-  PROBLEM_JSON,
-  problemDetails,
-  toDenial,
   type Denial,
+  evaluate,
   type IpKeyOptions,
+  ipKey,
   type KeyContext,
   type KeyFn,
   type LimiterSource,
   type MissingKeyPolicy,
+  PROBLEM_JSON,
   type ProblemDetails,
+  problemDetails,
+  toDenial,
 } from './shared.js';
 
-export { ipKey, PROBLEM_JSON, problemDetails };
 export type { Denial, IpKeyOptions, KeyContext, KeyFn, LimiterSource, MissingKeyPolicy, ProblemDetails };
+export { ipKey, PROBLEM_JSON, problemDetails };
 
 /** The parts of Express's request and response this adapter touches. */
 export interface ExpressRequestLike {
@@ -31,7 +31,10 @@ export interface ExpressKeyContext extends KeyContext {
   req: ExpressRequestLike;
 }
 
-export interface ExpressRateLimitOptions<Req extends ExpressRequestLike = ExpressRequestLike, Res extends ExpressResponseLike = ExpressResponseLike> {
+export interface ExpressRateLimitOptions<
+  Req extends ExpressRequestLike = ExpressRequestLike,
+  Res extends ExpressResponseLike = ExpressResponseLike,
+> {
   /** The limiter, or a function that finds it for each request. */
   limiter: LimiterSource<ExpressKeyContext & { req: Req }>;
   key: KeyFn<ExpressKeyContext & { req: Req }>;
@@ -57,9 +60,10 @@ export interface ExpressRateLimitOptions<Req extends ExpressRequestLike = Expres
  * Express middleware. It reads the socket and headers directly rather than `req.ip`, so
  * the IP strategy you configure here does not depend on Express's `trust proxy` setting.
  */
-export function rateLimit<Req extends ExpressRequestLike = ExpressRequestLike, Res extends ExpressResponseLike = ExpressResponseLike>(
-  options: ExpressRateLimitOptions<Req, Res>,
-) {
+export function rateLimit<
+  Req extends ExpressRequestLike = ExpressRequestLike,
+  Res extends ExpressResponseLike = ExpressResponseLike,
+>(options: ExpressRateLimitOptions<Req, Res>) {
   return async (req: Req, res: Res, next: (error?: unknown) => void): Promise<void> => {
     try {
       const peer = req.socket?.remoteAddress ?? null;
