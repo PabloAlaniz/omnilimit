@@ -191,22 +191,22 @@
     "@arethetypeswrong/cli": "^0.18.5",
     "@biomejs/biome": "2.6.9",
     "@types/express": "^5.0.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.11.0",
-    "@vitest/coverage-v8": "^5.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "ajv": "^8.20.0",
     "esbuild": "^0.28.2",
     "express": "^5.3.0",
     "fast-check": "^4.11.0",
-    "hono": "^4.13.19",
-    "ioredis": "^6.0.0",
+    "hono": "^4.13.23",
+    "ioredis": "^6.1.0",
     "miniflare": "^4.20260730.0",
     "omnilimit-released": "npm:omnilimit@0.5.0",
     "pg": "^8.23.1",
     "publint": "^0.3.25",
-    "redis": "^6.3.1",
+    "redis": "^6.4.0",
     "tsup": "^9.0.0",
     "typescript": "^5.9.0",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
