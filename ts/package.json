@@ -189,7 +189,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@types/express": "^5.0.0",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.11.0",
