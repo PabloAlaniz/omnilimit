@@ -1,6 +1,6 @@
 [package]
 name = "omnilimit-kernel"
-version = "0.0.0"
+version = "0.1.0"
 edition = "2021"
 description = "A keyed GCRA rate limiter in fixed memory: lock-free for known clients, and it never admits more than the policy."
 license = "MIT"
