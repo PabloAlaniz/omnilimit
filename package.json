@@ -1,7 +1,7 @@
 {
   "name": "omnilimit-monorepo",
   "private": true,
-  "packageManager": "pnpm@10.34.9",
+  "packageManager": "pnpm@10.34.10",
   "scripts": {
     "build": "pnpm --filter omnilimit build",
     "typecheck": "pnpm --filter omnilimit typecheck",
